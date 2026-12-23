@@ -74,68 +74,63 @@ def no_builtin_sort(module):
     assert "sorted(" not in src and ".sort(" not in src, "không dùng sort(), sorted()"
 
 import random
-import don_giao
-from don_giao import make_sources, check_code, add_order, merge_orders, earliest
+import khuyen_mai
+from khuyen_mai import make_items, check_price, add_item, update_price, merge_sort_items, cheapest
 
 
-def check_add():
-    a, b = make_sources()
-    assert check_code(" lc1010 ") == "LC1010"
-    for bad in ("LC101", "LX1010", "LC10a0", ""):
-        raises(ValueError, "Mã đơn phải có dạng LC và 4 chữ số", lambda: check_code(bad))
-    assert add_order(a, b, "lc1008", "11:15") == "LC1008" and a[-1] == ("11:15", "LC1008")
-    raises(ValueError, "Mã đơn đã có: LC1002", lambda: add_order(a, b, "lc1002", "12:00"))
-    raises(ValueError, "Giờ giao không được sớm hơn đơn cuối của kho (13:20)", lambda: add_order(b, a, "LC1009", "13:00"))
-    raises(ValueError, "Giờ giao phải có dạng HH:MM từ 06:00 đến 22:00", lambda: add_order(b, a, "LC1009", "22:30"))
-    empty = []
-    assert add_order(empty, a, "LC2000", "06:00") == "LC2000"
-    assert len(a) == 4 and len(b) == 4
+def check_add_update():
+    items = make_items()
+    assert add_item(items, "  Trứng gà 10 quả ", "29000") == "Trứng gà 10 quả" and items[-1] == ("Trứng gà 10 quả", 29000)
+    raises(ValueError, "Sản phẩm đã có: BÁNH QUY", lambda: add_item(items, "BÁNH QUY", "1000"))
+    raises(ValueError, "Tên sản phẩm không được để trống", lambda: add_item(items, "   ", "1000"))
+    for bad in ("999", "5000001", "12.5", "-2000", "abc", ""):
+        raises(ValueError, "Giá phải là số nguyên từ 1000 đến 5000000", lambda: add_item(items, "Mới", bad))
+    assert update_price(items, "dầu ăn 1l", "48000") == ("Dầu ăn 1L", 52000, 48000)
+    raises(ValueError, "Không có sản phẩm Bột giặt", lambda: update_price(items, " Bột giặt ", "10000"))
+    assert len(items) == 7
 
 
-def check_merge():
-    a, b = make_sources()
-    sa, sb = list(a), list(b)
-    rows, count = merge_orders(a, b)
-    assert rows == [("07:45", "LC1002"), ("08:00", "LC1001"), ("09:30", "LC1003"), ("09:30", "LC1004"),
-                    ("10:00", "LC1005"), ("11:15", "LC1006"), ("13:20", "LC1007")]
-    assert count == 6, f"số phép so sánh {count}, cần 6"
-    assert a == sa and b == sb, "không được sửa hai kho"
-    out, c = merge_orders([], b)
-    assert out == b and out is not b and c == 0
-    assert merge_orders([], []) == ([], 0)
-    same = merge_orders([("09:00", "LC0001")], [("09:00", "LC0002")])[0]
-    assert same == [("09:00", "LC0001"), ("09:00", "LC0002")], "cùng giờ: kho A trước"
-    no_builtin_sort(don_giao)
+def check_sort():
+    items = make_items()
+    snapshot = list(items)
+    assert merge_sort_items(items) == [("Sữa tươi 1L", 32000), ("Bánh quy", 39000), ("Nước mắm 500ml", 39000),
+                                       ("Dầu ăn 1L", 52000), ("Mì gói thùng", 105000), ("Gạo ST25 5kg", 165000)]
+    assert items == snapshot, "không được sửa bảng gốc"
+    one = [("Muối", 5000)]
+    out = merge_sort_items(one)
+    assert out == one and out is not one, "một sản phẩm: phải trả list mới"
+    assert merge_sort_items([]) == []
+    src = body_of(merge_sort_items)
+    assert "merge_sort_items(" in src, "phải tự gọi đệ quy (Merge sort)"
+    no_builtin_sort(khuyen_mai)
 
 
-def check_earliest_big():
-    a, b = make_sources()
-    assert earliest(a, b, " 3 ") == [("07:45", "LC1002"), ("08:00", "LC1001"), ("09:30", "LC1003")]
-    for bad in ("0", "8", "-1", "x", ""):
-        raises(ValueError, "Số đơn phải từ 1 đến 7", lambda: earliest(a, b, bad))
-    rng = random.Random(18)
-    big_a = sorted(("%02d:%02d" % (rng.randint(6, 21), rng.randint(0, 59)), "LC%05d" % k) for k in range(100000))
-    big_b = sorted(("%02d:%02d" % (rng.randint(6, 21), rng.randint(0, 59)), "LB%05d" % k) for k in range(100000))
-    out, count = run_limited(lambda: merge_orders(big_a, big_b), 2, "trộn 200.000 đơn phải xong trong 2 giây")
-    assert [t for t, _ in out] == sorted(t for t, _ in big_a + big_b) and count < 200000
+def check_cheapest_and_big():
+    items = make_items()
+    assert cheapest(items, " 3 ") == [("Sữa tươi 1L", 32000), ("Bánh quy", 39000), ("Nước mắm 500ml", 39000)]
+    for bad in ("0", "7", "-1", "x", ""):
+        raises(ValueError, "Số sản phẩm phải từ 1 đến 6", lambda: cheapest(items, bad))
+    rng = random.Random(2)
+    big = [("SP%05d" % k, rng.randint(1, 500) * 1000) for k in range(50000)]
+    out = run_limited(lambda: merge_sort_items(big), 3, "50.000 sản phẩm phải xếp xong trong 3 giây")
+    assert out == sorted(big, key=lambda p: (p[1], p[0]))
 
 
 def check_cli():
     out = run_cli()
     appear_in_order(out, [
-        "Kho A (Quận 1):", "3. 11:15 | LC1006", "Kho B (Thủ Đức):", "4. 13:20 | LC1007",
-        "Đã thêm LC1008 vào kho A", "Lỗi: Mã đơn đã có: LC1004", "Lỗi: Giờ giao không được sớm hơn đơn cuối của kho (13:20)",
-        "Lỗi: Kho phải là A hoặc B", "Lỗi: Mã đơn phải có dạng LC và 4 chữ số",
-        "1. 07:45 | LC1002", "3. 09:30 | LC1003", "4. 09:30 | LC1004", "Tổng 8 đơn, 7 phép so sánh",
-        "2. 08:00 | LC1001", "Lỗi: Số đơn phải từ 1 đến 8",
-        "Lựa chọn không hợp lệ, vui lòng nhập số từ 1 đến 5.", "Đang có 8 đơn. Tạm biệt!",
+        "1. Sữa tươi 1L - 32000 đ", "6. Gạo ST25 5kg - 165000 đ", "Đã thêm Trứng gà 10 quả",
+        "Lỗi: Sản phẩm đã có: bánh quy", "Lỗi: Giá phải là số nguyên từ 1000 đến 5000000",
+        "Đã đổi giá Gạo ST25 5kg: 165000 -> 29000", "1. Gạo ST25 5kg - 29000 đ", "2. Trứng gà 10 quả - 29000 đ",
+        "Lỗi: Số sản phẩm phải từ 1 đến 7", "Lỗi: Không có sản phẩm Bột giặt",
+        "Lựa chọn không hợp lệ, vui lòng nhập số từ 1 đến 5.", "Đang có 7 sản phẩm. Tạm biệt!",
     ])
 
 
 CHECKS = [
-    ("Kiểm tra mã, thêm đơn giữ kho đã xếp", check_add),
-    ("Trộn hai kho: thứ tự, cùng giờ, số phép so sánh, không sửa kho", check_merge),
-    ("k đơn sớm nhất; trộn 200.000 đơn", check_earliest_big),
+    ("Thêm, đổi giá, kiểm tra dữ liệu", check_add_update),
+    ("Merge sort trên list mới, cùng giá theo tên, không dùng sort", check_sort),
+    ("k sản phẩm rẻ nhất; 50.000 sản phẩm", check_cheapest_and_big),
     ("Chạy thử main.py theo kịch bản phím", check_cli),
 ]
 
@@ -144,29 +139,25 @@ CHECKS = [
 KEYS = [
     '1',
     '2',
-    'A',
-    'lc1008',
-    '12:00',
+    ' Trứng gà 10 quả',
+    '29000',
     '2',
-    'b',
-    'LC1004',
-    '14:00',
+    'bánh quy',
+    '30000',
     '2',
-    'B',
-    'LC1009',
-    '12:30',
-    '2',
-    'C',
-    '2',
-    'A',
-    'LC10',
-    '10:00',
+    'Muối',
+    '500',
     '3',
+    'Gạo ST25 5kg',
+    '29000',
     '4',
     '2',
     '4',
+    '8',
+    '3',
+    'Bột giặt',
+    '5000',
     '9',
-    '7',
     '5',
 ]
 
